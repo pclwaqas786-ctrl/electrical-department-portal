@@ -303,7 +303,7 @@ function pageHead(title, sub, sheetUrl, sheetLabel) {
   return '<div class="page-head"><h1>' + esc(title) + '</h1>' +
     (sub ? '<p class="sub">' + sub + '</p>' : '') +
     '<div class="pill-row"><span class="status-pill" id="pgPill"><span class="dot"></span><span id="pgPillText">Loading…</span></span></div>' +
-    (sheetUrl ? '<div class="src">Source: <a href="' + sheetUrl + '" target="_blank" rel="noopener">' + esc(sheetLabel || 'Google Sheet (read-only)') + '</a> — this site only reads the sheet, it never changes it.</div>' : '') +
+    (sheetUrl ? '<div class="src">Source: <a href="' + sheetUrl + '" target="_blank" rel="noopener">' + esc(sheetLabel || 'Google Sheet') + '</a></div>' : '') +
     '</div>';
 }
 function setPagePill(mode, text) {
@@ -320,7 +320,6 @@ function notSharedHTML(sheetName) {
 function loadingHTML(msg) {
   return '<div class="table-card"><div class="table-wrap"><table><tbody><tr class="loading-row"><td>' + esc(msg || 'Loading…') + '</td></tr></tbody></table></div></div>';
 }
-var ADD_DATA_NOTE = '<div class="notes"><div class="note blue"><strong>Data entry.</strong> Data entry via the portal’s Add Data form — not included in this site. Readings shown here come from the Google Sheet.</div></div>';
 
 /* ================= generic paged table ================= */
 function TableView(mount, opts) {
@@ -540,18 +539,11 @@ function renderHome() {
     // so its summed totals would be nonsense as a headline.
     var full = m.filter(function (x) { return x.n >= 15; });
     var last = full.length ? full[full.length - 1] : (m.length ? m[m.length - 1] : null);
-    var latestMonth = m.length ? m[m.length - 1] : null;
-    var note = '';
-    if (latestMonth && last && latestMonth.key !== last.key) {
-      note = '<p class="chart-sub" style="margin:8px 0 0">' + esc(latestMonth.label) + ' has only ' + latestMonth.n + ' entr' + (latestMonth.n === 1 ? 'y' : 'ies') + ' so far' +
-        (latestMonth.elind < 0 || latestMonth.et < 0 ? ' — including a faulty row with negative kWh (2 Dec: KWH values are the negative of the meter reads, needs correcting in the sheet)' : '') +
-        ' — headline shows ' + esc(last.label) + ', the latest full month.</p>';
-    }
     var trend = m.filter(function (x) { return x.elind > 0; }).slice(-6).map(function (x) { return { label: x.label, value: Math.round(x.elind) }; });
     return '<div class="kv">' +
       '<div class="card"><span class="card-label">IH ELIND — ' + (last ? esc(last.label) : 'latest month') + '</span><span class="card-num info">' + (last ? fmtNum(last.elind, 0) : '—') + ' kWh</span><span class="card-hint">Sum of IH ELIND KWH for the latest full month in the sheet</span></div>' +
       '<div class="card"><span class="card-label">IH ET — ' + (last ? esc(last.label) : 'latest month') + '</span><span class="card-num info">' + (last ? fmtNum(last.et, 0) : '—') + ' kWh</span><span class="card-hint">Sum of IH ET KWH for the latest full month in the sheet</span></div>' +
-      '</div>' + note +
+      '</div>' +
       (trend.length ? barChartHTML(trend, { title: 'IH ELIND energy — monthly trend (kWh)', sub: 'Last ' + trend.length + ' months with readings, from the Daily Energy Readings sheet (2026 tab).' }) : '');
   }
 
@@ -564,10 +556,7 @@ function renderHome() {
     barChartHTML(dtItems, { title: 'Total DT (mins) vs. Month', sub: 'Electrical downtime minutes per month, from the Downtime sheet (Monthly tab). Total across the year: ' + totalDT.toLocaleString('en-US') + ' mins. Peak: May (662 mins).' }) +
     '<h2 class="section-title">Energy — Daily Energy Readings (2026)</h2>' +
     '<div id="homeEnergy">' + energyBlock(snapRows) + '</div>' +
-    '<h2 class="section-title">Sections</h2><div class="link-grid">' + quickLinks + '</div>' +
-    '<div class="notes"><div class="note"><strong>Read-only.</strong> This portal only reads the department’s Google Sheets. It never edits them — updates still happen in the sheets themselves.</div>' +
-    '<div class="note"><strong>Live or cached.</strong> Every page first shows a cached snapshot (2 Dec 2026) so it is never blank, then upgrades to live sheet data in the background. The pill at the top shows which one you are seeing.</div>' +
-    '<div class="note"><strong>Spare Management.</strong> The spares section is the department’s 26 equipment lists (1,529 electrical items, stock &amp; PR status), now inside the portal. The standalone spares site stays live as before.</div></div>';
+    '<h2 class="section-title">Sections</h2><div class="link-grid">' + quickLinks + '</div>';
 
   setPagePill('cached', 'Cached snapshot · 2 Dec 2026');
   // live upgrade: energy rows + downtime monthly
@@ -609,12 +598,11 @@ function renderRoster() {
   var cur = 0;
   view.innerHTML = pageHead('Roster', 'Monthly duty roster. Row 1 is the weekday, row 2 is the date — scroll sideways to see the whole month. Default month: September 2026.', SHEETS.roster.url, 'Roster sheet') +
     subTabsHTML(ROSTER_TABS.map(function (t) { return t.replace(/^Roaser |^Roaster |^Roster /, ''); }), 0, 'roster') +
-    '<div id="rosterBody"></div>' +
-    '<div class="notes"><div class="note"><strong>CHART tab.</strong> The sheet’s CHART tab has no tabular data (it is a chart inside the sheet), so it is not shown as a table here.</div></div>';
+    '<div id="rosterBody"></div>';
   var body = document.getElementById('rosterBody');
 
   function renderGrid(grid) {
-    if (!grid || grid.length < 3) { body.innerHTML = '<div class="empty-state"><strong>No roster data in this tab.</strong>The CHART tab has no tabular data — it is a chart inside the sheet.</div>'; return; }
+    if (!grid || grid.length < 3) { body.innerHTML = '<div class="empty-state"><strong>No roster data in this tab.</strong></div>'; return; }
     var weekdays = grid[0] || [], dates = grid[1] || [];
     var width = Math.max.apply(null, grid.map(function (r) { return r.length; }));
     var last = -1;
@@ -694,7 +682,7 @@ function renderMV() {
   var view = document.getElementById('view');
   var snap = snapPage('mv_readings');
   view.innerHTML = pageHead('MV Readings', 'Daily energy readings for 2026 — incomer, 5 MVA and 2.5 MVA transformers, IH ET and IH ELIND. Newest first; filter by month.', SHEETS.energy.url, 'Daily Energy Readings') +
-    ADD_DATA_NOTE + '<div id="mvBody"></div>';
+    '<div id="mvBody"></div>';
   var body = document.getElementById('mvBody');
   var tv = null, monthFilter = '';
   function showData(rows, live) {
@@ -724,11 +712,11 @@ function renderMV() {
 
 /* ---- generic wide reading page (pump / compressor / cellar) ---- */
 function renderReadingPage(opts) {
-  // opts: {title, sub, sheetKey, tab, snapKey, note}
+  // opts: {title, sub, sheetKey, tab, snapKey, snapCols}
   var view = document.getElementById('view');
   var snap = snapPage(opts.snapKey);
   view.innerHTML = pageHead(opts.title, opts.sub, SHEETS[opts.sheetKey].url, opts.title + ' sheet') +
-    ADD_DATA_NOTE + '<div id="rdBody"></div>';
+    '<div id="rdBody"></div>';
   var body = document.getElementById('rdBody');
   function showData(cols, rows, live) {
     body.innerHTML = '<div id="rdTable"></div>';
@@ -778,11 +766,7 @@ function renderChecklists() {
   ];
   var curSource = 0, curTab = 0;
   view.innerHTML = pageHead('Checklists', 'Daily inspection checklists. These sheets are form-style — title rows, DATE / SHIFT fields and day columns — so they are shown as they are in the sheet, in a scrollable grid.', null, null) +
-    ADD_DATA_NOTE +
-    '<div id="ckSources"></div><div id="ckTabs"></div><div id="ckBody"></div>' +
-    '<div class="notes"><div class="note"><strong>EOT Cranes.</strong> DEC 26 is a matrix: rows are cranes (1061, 1062, 1063, 1064, 1065, 1068, NSOC, NSNC) and columns are the days of the month. ✓ Done marks a completed check.</div>' +
-    '<div class="note"><strong>Motor Vibration.</strong> Stand Motors Vibration and RHF Checklist 008, plus a daily tab for each day of the month (1–31).</div>' +
-    '<div class="note"><strong>Utility.</strong> Utility Area Vibration and Temp, the 19-Sept-26 sheet and daily tabs 2–31.</div></div>';
+    '<div id="ckSources"></div><div id="ckTabs"></div><div id="ckBody"></div>';
   var srcEl = document.getElementById('ckSources');
   var tabEl = document.getElementById('ckTabs');
   var body = document.getElementById('ckBody');
@@ -1022,9 +1006,7 @@ function renderMoveOrder() {
   var tabs = ['ELEC-6', 'ELEC-7', 'Need to PR', 'Item Code Open', 'Sheet1'];
   var snap = snapPage('move_order');
   view.innerHTML = pageHead('Move Order Status', 'Move order issuance sheets (ELEC-6, ELEC-7), plus the two tracking tabs — “Need to PR” (what still needs a purchase request) and “Item Code Open” (which item codes still need opening).', SHEETS.moveorder.url, 'Move Order sheet') +
-    subTabsHTML(tabs, 0, 'mo') + '<div id="moBody"></div>' +
-    '<div class="notes"><div class="note"><strong>Need to PR.</strong> Items issued on move order that still need a PR raised — check this tab before raising new PRs.</div>' +
-    '<div class="note"><strong>Item Code Open.</strong> Items whose codes still need to be opened in the system.</div></div>';
+    subTabsHTML(tabs, 0, 'mo') + '<div id="moBody"></div>';
   var body = document.getElementById('moBody');
   function showData(cols, rows, live) {
     body.innerHTML = '<div id="moTable"></div>';
@@ -1390,10 +1372,7 @@ function renderSpares() {
     '<span class="result-count" id="spResultCount"></span></section>' +
     '<section class="table-card"><div class="table-wrap"><table id="spTbl"><thead><tr><th>Description</th><th>Item code</th><th class="num">On hand</th><th>Locator</th><th>Area</th><th>PR status</th></tr></thead>' +
     '<tbody id="spTbody"><tr class="loading-row"><td colspan="6">Loading the master list…</td></tr></tbody></table></div><div class="pager" id="spPager"></div></section>' +
-    '<div class="notes"><div class="note"><strong>Where the list comes from.</strong> The 26 equipment tabs of the Master Spare List — one list per area. The same item code can appear in more than one area; it is shown once, with all its areas listed. Quantity and locator come from the tab itself (live from the store Chart behind it).</div>' +
-    '<div class="note"><strong>How PR status is decided.</strong> Quantity 5 or more = <em>Stock OK</em>. Below 5, the item is looked up in the PR sheet: “Approved &amp; Received” = <em>PR Done</em>, “Approved &amp; Pending” = <em>PR Pending</em>, otherwise <em>PR Needed</em>. The PR column inside the equipment tabs is a copy of this rule and can lag behind the PR sheet, so the site recomputes it from the live PR sheet.</div>' +
-    '<div class="note"><strong>Daily update.</strong> The store’s Chart is pasted into the sheet every day — keep pasting it as usual; the equipment tabs pick the quantities up from it. Rows whose item code still says “Item code need to open” have no code yet, so they are not listed here — open the code first (see Move Order Status → Item Code Open).</div></div>' +
-    '<p class="src" style="font-size:12.5px;color:var(--faint)"><span id="spUpdatedAt"></span> · The standalone spares site stays live at <a href="https://pclwaqas786-ctrl.github.io/master-spare-list/" target="_blank" rel="noopener">pclwaqas786-ctrl.github.io/master-spare-list</a>.</p>';
+    '<p class="src" style="font-size:12.5px;color:var(--faint)"><span id="spUpdatedAt"></span></p>';
   setPagePill('cached', 'Cached snapshot · 2 Dec 2026');
   spBind();
   if (spState.items.length) { spAreaOptions(); spRender(); spLoadLive().then(function () { spAreaOptions(); spRender(); setPagePill('live', 'Live · Google Sheet'); }).catch(function () {}); }
