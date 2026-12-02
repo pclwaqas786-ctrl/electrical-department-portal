@@ -132,6 +132,12 @@ function nonEmptyCount(row) {
 function detectHeaderRow(grid) {
   if (!grid.length) return 0;
   var r0 = grid[0] || [], r1 = grid[1] || [];
+  // If the first row starts with a known header label, it IS the header
+  // (e.g. the Downtime Monthly tab: row 1 is "Month | Total DT..." and the
+  // first data row is "October | 137" — without this, "October" looks like
+  // a title row and gets swallowed as the header).
+  var first0 = String(r0[0] == null ? '' : r0[0]).trim().toLowerCase();
+  if (['month', 'date', 'id', 'description', 'item code', 's.no', 's. no', 'sno'].indexOf(first0) !== -1) return 0;
   var n0 = nonEmptyCount(r0), n1 = nonEmptyCount(r1);
   var first1 = String(r1[0] == null ? '' : r1[0]).trim();
   var looksData = isDateLike(first1) || /^\d+$/.test(first1) || /^[0-9a-f]{8}-[0-9a-f-]{4,}/i.test(first1);
@@ -528,12 +534,24 @@ function renderHome() {
 
   function energyBlock(rows) {
     var m = energyMonthly(rows);
-    var last = m.length ? m[m.length - 1] : null;
-    var trend = m.slice(-6).map(function (x) { return { label: x.label, value: Math.round(x.elind) }; });
+    // Headline = latest month with a full set of entries (>= 15 days).
+    // The current month is only a few days old and can contain a faulty
+    // entry (e.g. 2 Dec 2026: every KWH column is the negative of its READ),
+    // so its summed totals would be nonsense as a headline.
+    var full = m.filter(function (x) { return x.n >= 15; });
+    var last = full.length ? full[full.length - 1] : (m.length ? m[m.length - 1] : null);
+    var latestMonth = m.length ? m[m.length - 1] : null;
+    var note = '';
+    if (latestMonth && last && latestMonth.key !== last.key) {
+      note = '<p class="chart-sub" style="margin:8px 0 0">' + esc(latestMonth.label) + ' has only ' + latestMonth.n + ' entr' + (latestMonth.n === 1 ? 'y' : 'ies') + ' so far' +
+        (latestMonth.elind < 0 || latestMonth.et < 0 ? ' — including a faulty row with negative kWh (2 Dec: KWH values are the negative of the meter reads, needs correcting in the sheet)' : '') +
+        ' — headline shows ' + esc(last.label) + ', the latest full month.</p>';
+    }
+    var trend = m.filter(function (x) { return x.elind > 0; }).slice(-6).map(function (x) { return { label: x.label, value: Math.round(x.elind) }; });
     return '<div class="kv">' +
-      '<div class="card"><span class="card-label">IH ELIND — ' + (last ? esc(last.label) : 'latest month') + '</span><span class="card-num info">' + (last ? fmtNum(last.elind, 0) : '—') + ' kWh</span><span class="card-hint">Sum of IH ELIND KWH for the latest month in the sheet</span></div>' +
-      '<div class="card"><span class="card-label">IH ET — ' + (last ? esc(last.label) : 'latest month') + '</span><span class="card-num info">' + (last ? fmtNum(last.et, 0) : '—') + ' kWh</span><span class="card-hint">Sum of IH ET KWH for the latest month in the sheet</span></div>' +
-      '</div>' +
+      '<div class="card"><span class="card-label">IH ELIND — ' + (last ? esc(last.label) : 'latest month') + '</span><span class="card-num info">' + (last ? fmtNum(last.elind, 0) : '—') + ' kWh</span><span class="card-hint">Sum of IH ELIND KWH for the latest full month in the sheet</span></div>' +
+      '<div class="card"><span class="card-label">IH ET — ' + (last ? esc(last.label) : 'latest month') + '</span><span class="card-num info">' + (last ? fmtNum(last.et, 0) : '—') + ' kWh</span><span class="card-hint">Sum of IH ET KWH for the latest full month in the sheet</span></div>' +
+      '</div>' + note +
       (trend.length ? barChartHTML(trend, { title: 'IH ELIND energy — monthly trend (kWh)', sub: 'Last ' + trend.length + ' months with readings, from the Daily Energy Readings sheet (2026 tab).' }) : '');
   }
 
@@ -555,7 +573,7 @@ function renderHome() {
   // live upgrade: energy rows + downtime monthly
   Promise.all([
     fetchGrid(SHEETS.energy.id, '2026').then(function (g) { return g.rows; }).catch(function () { return null; }),
-    fetchGrid(SHEETS.downtime.id, 'Monthly').then(function (g) { return g.rows; }).catch(function () { return null; })
+    fetchGrid(SHEETS.downtime.id, 'Monthly', { headerRow: 0 }).then(function (g) { return g.rows; }).catch(function () { return null; })
   ]).then(function (res) {
     var eRows = res[0], dtRows = res[1];
     if (eRows && eRows.length) {
@@ -899,7 +917,7 @@ function renderDowntime() {
   }).catch(function () {
     if (!snapD) body.innerHTML = notSharedHTML('Downtime detail');
   });
-  fetchGrid(SHEETS.downtime.id, 'Monthly').then(function (g) {
+  fetchGrid(SHEETS.downtime.id, 'Monthly', { headerRow: 0 }).then(function (g) {
     var items = [];
     g.rows.forEach(function (r) {
       var m = String(r[0] || '').trim(), v = num(r[1]);
