@@ -567,7 +567,7 @@ function renderHome() {
     '<h2 class="section-title">Sections</h2><div class="link-grid">' + quickLinks + '</div>' +
     '<div class="notes"><div class="note"><strong>Read-only.</strong> This portal only reads the department’s Google Sheets. It never edits them — updates still happen in the sheets themselves.</div>' +
     '<div class="note"><strong>Live or cached.</strong> Every page first shows a cached snapshot (2 Dec 2026) so it is never blank, then upgrades to live sheet data in the background. The pill at the top shows which one you are seeing.</div>' +
-    '<div class="note"><strong>Spare Management.</strong> The spares section is the same Master Spare List dashboard (5,527 items, stock &amp; PR status), now inside the portal. The standalone spares site stays live as before.</div></div>';
+    '<div class="note"><strong>Spare Management.</strong> The spares section is the department’s 26 equipment lists (1,529 electrical items, stock &amp; PR status), now inside the portal. The standalone spares site stays live as before.</div></div>';
 
   setPagePill('cached', 'Cached snapshot · 2 Dec 2026');
   // live upgrade: energy rows + downtime monthly
@@ -575,6 +575,9 @@ function renderHome() {
     fetchGrid(SHEETS.energy.id, '2026').then(function (g) { return g.rows; }).catch(function () { return null; }),
     fetchGrid(SHEETS.downtime.id, 'Monthly', { headerRow: 0 }).then(function (g) { return g.rows; }).catch(function () { return null; })
   ]).then(function (res) {
+    // The user may have navigated away while the live sheets were loading;
+    // the home elements are gone then, so do nothing instead of crashing.
+    if (!document.getElementById('homeEnergy')) return;
     var eRows = res[0], dtRows = res[1];
     if (eRows && eRows.length) {
       document.getElementById('homeEnergy').innerHTML = energyBlock(eRows);
@@ -706,8 +709,8 @@ function renderMV() {
       if (!monthFilter) return true;
       return dateKey(r[0]) === monthFilter;
     };
-    var mi = document.getElementById('mvMonth');
-    mi.addEventListener('change', function () { monthFilter = mi.value; tv.page = 1; tv.refresh(); });
+    var mi = body.querySelector('#mvMonth');
+    if (mi) mi.addEventListener('change', function () { monthFilter = mi.value; tv.page = 1; tv.refresh(); });
     setPagePill(live ? 'live' : 'cached', live ? 'Live · Google Sheet' : 'Cached snapshot · 2 Dec 2026');
   }
   if (snap) showData(snap.rows.slice().reverse(), false);
@@ -925,7 +928,9 @@ function renderDowntime() {
     });
     if (items.length >= 6) {
       var tot = items.reduce(function (a, x) { return a + x.value; }, 0);
-      document.getElementById('dtChart').innerHTML = barChartHTML(items, { title: 'Total DT (mins) vs. Month', sub: 'From the Monthly tab. Total: ' + tot.toLocaleString('en-US') + ' mins.' });
+      // The user may have navigated away while the sheet was loading.
+      var dc = document.getElementById('dtChart');
+      if (dc) dc.innerHTML = barChartHTML(items, { title: 'Total DT (mins) vs. Month', sub: 'From the Monthly tab. Total: ' + tot.toLocaleString('en-US') + ' mins.' });
     }
   }).catch(function () { /* keep snapshot chart */ });
 }
@@ -1047,38 +1052,60 @@ function renderMoveOrder() {
 
 /* ================= SPARE MANAGEMENT ================= */
 /* Reuses the Master Spare List dashboard logic (repo pclwaqas786-ctrl/master-spare-list):
-   search (description + item code), Category/Equipment/PR/Stock filters, summary cards,
-   Chart dedupe by item code (sum qty, join locators), category from description,
-   PR logic qty>=5 Stock OK else PR-sheet lookup, 50 rows/page.
-   The standalone spares site is untouched; this is the same code running inside the portal. */
+   search (description + item code), Equipment-area/PR/Stock filters, summary
+   cards, PR logic qty>=5 Stock OK else PR-sheet lookup, 50 rows/page.
+   The standalone spares site is untouched; this is the same code running inside the portal.
+   CORRECTED 2 Dec 2026 (user's call): the item list is the 26 EQUIPMENT TABS
+   of the Master Spare List sheet — NOT the Chart of Inventory. The Chart is
+   the store's MIXED inventory (it lists non-electrical stock such as welding
+   electrodes, aluminium bricks and ramming machines), so it must never be the
+   item list. Every equipment tab is an electrical spares list for one area;
+   quantity and locator come from the tab itself (VLOOKUP from the Chart) and
+   PR status is computed from quantity + the PR sheet. The Chart stays the
+   backing store for qty/locator only, never the item list. Rows whose Item
+   Code cell holds placeholder text ('Item code need to open', 'NF', 'Need To
+   Be Open') or a truncated code are not items yet — they have no code, qty 0
+   and no locator — so they are left out (391 such rows on 2 Dec 2026; they
+   belong to the 'Item Code Open' workflow). Sheet32 (Drawing Items) carries
+   no item codes at all, so it contributes no items. */
+/* [sheet tab, display name, desc col, qty col, code col, loc col, header rows]
+   Column positions verified live 2 Dec 2026; Sheet30 has no header row. */
 var SP_TABS = [
-  ['Sheet30', 'General Electrical', 'B'], ['PT MOTORS UPDATED', 'PT Motors', 'D'],
-  ['PT DRIVES UPDATED', 'PT Drives', 'C'], ['PT INSTRUMENTS', 'PT Instruments', 'C'],
-  ['ELIND IH', 'ELIND IH', 'C'], ['ET IH UPDATED', 'ET IH', 'D'],
-  ['RHF KATHURIYA DRIVES', 'RHF Kathuriya Drives', 'C'], ['RHF INSTRUMENTS', 'RHF Instruments', 'D'],
-  ['RHF PLC CARDS', 'RHF PLC Cards', 'C'], ['RHF MCC', 'RHF MCC', 'C'],
-  ['CRANES SPARES', 'Crane Spares', 'C'], ['Sheet31', 'Crane Spares (Working)', 'C'],
-  ['CRANES MAGNET PANEL', 'Crane Magnet Panel', 'C'], ['CRANE NEWSHED MAGNET', 'Crane Newshed Magnet', 'C'],
-  ['COMPRESSOR SPARES', 'Compressor Spares', 'C'], ['Chiller Area', 'Chiller Area', 'C'],
-  ['BM SUN BISTRA', 'BM Sun Bistra', 'C'], ['BM BOLONG', 'BM Bolong', 'C'],
-  ['CNC/LATHE', 'CNC / Lathe', 'C'], ['Water Complex', 'Water Complex', 'C'],
-  ['WTP', 'WTP', 'C'], ['Scale Pit Panel', 'Scale Pit Panel', 'C'],
-  ['AC Items List', 'AC Items', 'C'], ['GENERAL SPARES', 'General Spares', 'C'],
-  ['Sheet32', 'Drawing Items (IT–UK)', 'G'], ['Store physical Quantity sheet', 'Store Physical Qty', 'C']
+  ['Sheet30', 'General Electrical', 0, 4, 1, 2, 0],
+  ['PT MOTORS UPDATED', 'PT Motors', 0, 2, 3, 4, 1],
+  ['PT DRIVES UPDATED', 'PT Drives', 0, 1, 2, 3, 1],
+  ['PT INSTRUMENTS', 'PT Instruments', 0, 1, 2, 3, 1],
+  ['ELIND IH', 'ELIND IH', 0, 1, 2, 3, 1],
+  ['ET IH UPDATED', 'ET IH', 1, 2, 3, 5, 1],
+  ['RHF KATHURIYA DRIVES', 'RHF Kathuriya Drives', 0, 1, 2, 3, 1],
+  ['RHF INSTRUMENTS', 'RHF Instruments', 0, 2, 3, 5, 1],
+  ['RHF PLC CARDS', 'RHF PLC Cards', 0, 1, 2, 3, 1],
+  ['RHF MCC', 'RHF MCC', 0, 1, 2, 3, 1],
+  ['CRANES SPARES', 'Crane Spares', 0, 1, 2, 3, 1],
+  ['Sheet31', 'Crane Spares (Working)', 0, 1, 2, 3, 1],
+  ['CRANES MAGNET PANEL', 'Crane Magnet Panel', 0, 1, 2, 3, 1],
+  ['CRANE NEWSHED MAGNET', 'Crane Newshed Magnet', 0, 1, 2, 4, 1],
+  ['COMPRESSOR SPARES', 'Compressor Spares', 0, 1, 2, 3, 1],
+  ['Chiller Area', 'Chiller Area', 0, 1, 2, 3, 1],
+  ['BM SUN BISTRA', 'BM Sun Bistra', 0, 1, 2, 3, 1],
+  ['BM BOLONG', 'BM Bolong', 0, 1, 2, 3, 1],
+  ['CNC/LATHE', 'CNC / Lathe', 0, 1, 2, 3, 1],
+  ['Water Complex', 'Water Complex', 0, 1, 2, 3, 1],
+  ['WTP', 'WTP', 0, 1, 2, 3, 1],
+  ['Scale Pit Panel', 'Scale Pit Panel', 0, 1, 2, 3, 1],
+  ['AC Items List', 'AC Items', 0, 1, 2, 4, 1],
+  ['GENERAL SPARES', 'General Spares', 0, 1, 2, 3, 1],
+  ['Sheet32', 'Drawing Items (IT-UK)', 1, 5, 6, 8, 1],
+  ['Store physical Quantity sheet', 'Store Physical Qty', 0, 1, 2, 5, 1]
 ];
+/* Store item-code shape: 10400-0000027987-20-0000-0000. Anything else in the
+   code column (placeholder text, truncated codes) is not an item code. */
+var SP_CODE_RE = /^\d{5}-\d{10}-\d{2}-\d{4}-\d{4}$/;
 var spState = {
-  items: [], areaMap: new Map(), source: 'loading', updatedAt: null,
-  q: '', cat: 'all', tab: 'all', status: 'all', stock: 'all', sort: 'desc-asc', page: 1
+  items: [], source: 'loading', updatedAt: null,
+  q: '', tab: 'all', status: 'all', stock: 'all', sort: 'desc-asc', page: 1
 };
-function spCategoryOf(desc) {
-  var d = (desc || '').toLowerCase();
-  var has = function (list) { for (var i = 0; i < list.length; i++) if (d.indexOf(list[i]) !== -1) return true; return false; };
-  if (has(['brick', 'castable', 'ramming', 'silica', 'alumina', 'refractor', 'lining', 'fireclay', 'magnesia', 'chrome'])) return 'Refractory';
-  if (has(['billet', 'scrap', 'stainless steel', 'aluminium', 'aluminum', 'brass', 'copper', 'sikka', 'bullet', 'headcut', 'endcut', 'ingot', 'coil', 'rebar', 'deformed', 'tmt', 'ms ', 'm.s.'])) return 'Raw Material';
-  if (has(['motor', 'drive', 'transformer', 'relay', 'contactor', 'switch', 'cable', 'plc', 'sensor', 'instrument', 'breaker', 'fuse', 'panel', 'fan', 'heater', 'thermocouple', 'vfd', 'inverter', 'starter', 'siemens', 'sinamics', 'powerflex', 'push button', 'lamp', 'socket', 'mccb', 'elcb', 'ct ', 'pt ', 'transducer', 'encoder', 'solenoid', 'thyristor'])) return 'Electrical';
-  if (has(['bearing', 'pump', 'valve', 'pipe', 'grease', 'gear', 'coupling', 'belt', 'gasket', 'seal', 'flange', 'hydraulic', 'pneumatic'])) return 'Mechanical';
-  return 'General';
-}
+function spCellVal(row, i) { var c = row.c && row.c[i]; return c ? c.v : null; }
 function spPrStatusFor(qty, code, prMap) {
   if (qty >= 5) return 'Stock OK';
   var s = prMap.get((code || '').trim());
@@ -1086,26 +1113,35 @@ function spPrStatusFor(qty, code, prMap) {
   if (s === 'Approved & Pending') return 'PR Pending';
   return 'PR Needed';
 }
-function spCellVal(row, i) { var c = row.c && row.c[i]; return c ? c.v : null; }
-function spBuildItems(chartRows, prMap) {
+function spBuildItemsFromTabs(tabGrids, prMap) {
+  // One item per code across all 26 tabs. Tabs are processed in SP_TABS order
+  // so the first description/quantity wins (a code's tab quantities agree in
+  // ~99% of cases — they are the same VLOOKUP); locators are unioned and every
+  // area that lists the code is kept.
   var byCode = new Map();
-  for (var i = 0; i < chartRows.length; i++) {
-    var r = chartRows[i];
-    var code = (spCellVal(r, 0) || '').toString().trim();
-    if (!code) continue;
-    var desc = (spCellVal(r, 1) || '').toString().trim();
-    var qty = num(spCellVal(r, 2));
-    var loc = (spCellVal(r, 3) || '').toString().trim();
-    var it = byCode.get(code);
-    if (!it) { it = { code: code, desc: desc, qty: 0, locs: [], cat: '', status: '' }; byCode.set(code, it); }
-    it.qty += qty;
-    if (loc && loc !== 'None' && it.locs.indexOf(loc) === -1) it.locs.push(loc);
-    if (!it.desc && desc) it.desc = desc;
-  }
+  tabGrids.forEach(function (tg) {
+    var t = tg.spec; // [sheetTab, display, descCol, qtyCol, codeCol, locCol, headerRows]
+    var rows = tg.rows;
+    for (var i = t[6]; i < rows.length; i++) {
+      var r = rows[i];
+      var code = String(spCellVal(r, t[4]) == null ? '' : spCellVal(r, t[4])).trim();
+      if (!SP_CODE_RE.test(code)) continue;
+      var desc = String(spCellVal(r, t[2]) == null ? '' : spCellVal(r, t[2])).trim();
+      var qty = num(spCellVal(r, t[3]));
+      var loc = String(spCellVal(r, t[5]) == null ? '' : spCellVal(r, t[5])).trim();
+      var it = byCode.get(code);
+      if (!it) { it = { code: code, desc: desc, qty: qty, locs: [], areas: [] }; byCode.set(code, it); }
+      if (!it.desc && desc) it.desc = desc;
+      if (loc && loc !== 'None' && it.locs.indexOf(loc) === -1) it.locs.push(loc);
+      if (it.areas.indexOf(t[1]) === -1) it.areas.push(t[1]);
+    }
+  });
   var items = [];
   byCode.forEach(function (it) {
     it.loc = it.locs.join('; ');
-    it.cat = spCategoryOf(it.desc);
+    // PR status is computed from quantity + the live PR sheet. The PR column
+    // inside the equipment tabs is a copy of this rule and lags behind it
+    // (105 of 858 tab values were stale on 2 Dec 2026), so the PR sheet wins.
     it.status = spPrStatusFor(it.qty, it.code, prMap);
     items.push(it);
   });
@@ -1123,14 +1159,15 @@ function spLoadPRMap() {
   }).catch(function () { return new Map(); });
 }
 function spLoadSnapshot() {
-  return fetch('chart-snapshot.json').then(function (res) {
+  return fetch('spares-snapshot.json').then(function (res) {
     if (!res.ok) throw new Error('snapshot missing');
     return res.json();
   }).then(function (snap) {
     spState.items = (snap.rows || []).map(function (r) {
       var qty = num(r[2]);
-      var status = r[5] || (qty >= 5 ? 'Stock OK' : 'PR Needed');
-      return { code: String(r[0]), desc: String(r[1] || ''), qty: qty, loc: String(r[3] || ''), cat: String(r[4] || 'General'), status: status };
+      return { code: String(r[0]), desc: String(r[1] || ''), qty: qty,
+        loc: String(r[3] || ''), areas: String(r[4] || '').split('; ').filter(Boolean),
+        status: r[5] || spPrStatusFor(qty, String(r[0]), new Map()) };
     });
     spState.source = 'cached';
     spState.updatedAt = snap.generated ? new Date(snap.generated + 'T00:00:00+05:00') : null;
@@ -1138,59 +1175,41 @@ function spLoadSnapshot() {
   });
 }
 function spLoadLive() {
-  return Promise.all([gviz(SHEETS.spares.id, 'Chart of Inventory'), spLoadPRMap()]).then(function (res) {
-    spState.items = spBuildItems(res[0].rows || [], res[1]);
+  var CONC = 6, idx = 0;
+  var grids = new Array(SP_TABS.length);
+  function next() {
+    if (idx >= SP_TABS.length) return Promise.resolve();
+    var i = idx++;
+    var t = SP_TABS[i];
+    return gviz(SHEETS.spares.id, t[0]).then(function (table) {
+      grids[i] = { spec: t, rows: table.rows || [] };
+    }).catch(function () { /* tab unreadable: skip silently */ })
+      .then(next);
+  }
+  var workers = [];
+  for (var i = 0; i < CONC; i++) workers.push(next());
+  return Promise.all(workers.concat([spLoadPRMap()])).then(function (res) {
+    var prMap = res[res.length - 1];
+    spState.items = spBuildItemsFromTabs(grids.filter(Boolean), prMap);
     spState.source = 'live';
     spState.updatedAt = new Date();
     return true;
   });
 }
-function spUpsertTabOption(display, count) {
+function spAreaOptions() {
   var sel = document.getElementById('spfTab');
   if (!sel) return;
-  var opt = null;
-  for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value === display) { opt = sel.options[i]; break; }
-  if (!opt) { opt = document.createElement('option'); opt.value = display; sel.appendChild(opt); }
-  opt.textContent = display + ' (' + count + ')';
-}
-function spApplyTabCodes(display, codes) {
-  var itemCodes = new Set();
-  spState.items.forEach(function (it) { itemCodes.add(it.code); });
-  var inItems = 0;
-  codes.forEach(function (code) {
-    if (!itemCodes.has(code)) return;
-    inItems++;
-    var s = spState.areaMap.get(code);
-    if (!s) { s = new Set(); spState.areaMap.set(code, s); }
-    s.add(display);
+  var counts = {};
+  spState.items.forEach(function (it) {
+    it.areas.forEach(function (a) { counts[a] = (counts[a] || 0) + 1; });
   });
-  if (inItems > 0) spUpsertTabOption(display, inItems);
-  return inItems;
-}
-function spLoadTabMembership() {
-  fetch('tab-membership.json').then(function (res) {
-    if (!res.ok) throw new Error('no tab file');
-    return res.json();
-  }).then(function (data) {
-    var tabs = data.tabs || {};
-    Object.keys(tabs).forEach(function (display) { spApplyTabCodes(display, tabs[display] || []); });
-    spRender();
-  }).catch(function () { /* live refresh below is the only source */ });
-  var CONC = 6, idx = 0, done = 0;
-  function next() {
-    if (idx >= SP_TABS.length) return;
-    var t = SP_TABS[idx++];
-    gviz(SHEETS.spares.id, t[0], 'select ' + t[2]).then(function (table) {
-      var codes = [];
-      (table.rows || []).forEach(function (r) {
-        var v = (spCellVal(r, 0) || '').toString().trim();
-        if (v && v.toLowerCase().indexOf('need') === -1 && v.toLowerCase().indexOf('item code') === -1) codes.push(v);
-      });
-      spApplyTabCodes(t[1], codes);
-    }).catch(function () { /* tab unreadable: skip silently */ })
-      .finally(function () { done++; if (done === SP_TABS.length) spRender(); next(); });
-  }
-  for (var i = 0; i < CONC; i++) next();
+  var cur = sel.value;
+  var names = Object.keys(counts).sort();
+  sel.innerHTML = '<option value="all">All areas</option>' + names.map(function (n) {
+    return '<option value="' + esc(n) + '">' + esc(n) + ' (' + counts[n] + ')</option>';
+  }).join('');
+  if (names.indexOf(cur) !== -1) sel.value = cur;
+  else { sel.value = 'all'; spState.tab = 'all'; }
 }
 function spStockLevel(it) {
   if (it.qty >= 5) return 'in';
@@ -1200,11 +1219,7 @@ function spStockLevel(it) {
 function spFiltered() {
   var q = spState.q.trim().toLowerCase();
   var out = spState.items.filter(function (it) {
-    if (spState.cat !== 'all' && it.cat !== spState.cat) return false;
-    if (spState.tab !== 'all') {
-      var areas = spState.areaMap.get(it.code);
-      if (!areas || !areas.has(spState.tab)) return false;
-    }
+    if (spState.tab !== 'all' && it.areas.indexOf(spState.tab) === -1) return false;
     if (spState.status !== 'all' && it.status !== spState.status) return false;
     if (spState.stock !== 'all' && spStockLevel(it) !== spState.stock) return false;
     if (q && it.desc.toLowerCase().indexOf(q) === -1 && it.code.toLowerCase().indexOf(q) === -1) return false;
@@ -1216,7 +1231,6 @@ function spFiltered() {
     if (s === 'qty-asc') return a.qty - b.qty;
     if (s === 'status') return a.status.localeCompare(b.status) || a.desc.localeCompare(b.desc);
     if (s === 'code') return a.code.localeCompare(b.code);
-    if (s === 'cat') return a.cat.localeCompare(b.cat) || a.desc.localeCompare(b.desc);
     return a.desc.localeCompare(b.desc);
   });
   return out;
@@ -1251,16 +1265,14 @@ function spRender() {
   if (maxQty <= 0) maxQty = 1;
   var tb = el('spTbody');
   if (!slice.length) {
-    tb.innerHTML = '<tr class="empty-row"><td colspan="7">No items match these filters. Try clearing the search or a filter.</td></tr>';
+    tb.innerHTML = '<tr class="empty-row"><td colspan="6">No items match these filters. Try clearing the search or a filter.</td></tr>';
   } else {
     tb.innerHTML = slice.map(function (it) {
       var pct = Math.min(100, (it.qty / Math.max(5, Math.min(maxQty, 50))) * 100);
       var barCls = it.qty >= 5 ? 'ok' : it.qty > 0 ? 'low' : 'out';
-      var aSet = spState.areaMap.get(it.code);
-      var areas = aSet && aSet.size ? Array.from(aSet).slice(0, 2).join(', ') + (aSet.size > 2 ? ' +' + (aSet.size - 2) : '') : '—';
+      var areas = it.areas.length ? it.areas.slice(0, 2).join(', ') + (it.areas.length > 2 ? ' +' + (it.areas.length - 2) : '') : '—';
       return '<tr><td class="desc">' + esc(it.desc) + '</td>' +
         '<td class="code" data-code="' + esc(it.code) + '" title="Click to copy item code">' + esc(it.code) + '</td>' +
-        '<td>' + esc(it.cat) + '</td>' +
         '<td class="num"><span class="qty-cell"><span class="qty-num">' + (Number.isInteger(it.qty) ? it.qty.toLocaleString('en-US') : it.qty.toLocaleString('en-US', { maximumFractionDigits: 2 })) + '</span>' +
         '<span class="qty-bar"><i class="' + barCls + '" style="width:' + pct + '%"></i></span></span></td>' +
         '<td class="loc">' + esc(it.loc || '—') + '</td>' +
@@ -1317,7 +1329,7 @@ function spBind() {
       spState[key] = e.target.value; spState.page = 1; spRender();
     });
   }
-  sel('spfCategory', 'cat'); sel('spfTab', 'tab'); sel('spfStatus', 'status'); sel('spfStock', 'stock');
+  sel('spfTab', 'tab'); sel('spfStatus', 'status'); sel('spfStock', 'stock');
   document.getElementById('spfSort').addEventListener('change', function (e) { spState.sort = e.target.value; spRender(); });
   document.querySelectorAll('#sparesCards .card').forEach(function (c) {
     c.addEventListener('click', function () {
@@ -1350,15 +1362,15 @@ function spBoot(isRefresh) {
     var upd = document.getElementById('spUpdatedAt');
     if (upd && spState.updatedAt) upd.textContent = 'Last updated: ' + spState.updatedAt.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   }
-  spLoadSnapshot().then(function () { setPill(); spState.page = 1; spRender(); if (!isRefresh) spLoadTabMembership(); })
+  spLoadSnapshot().then(function () { setPill(); spAreaOptions(); spState.page = 1; spRender(); })
     .catch(function () { /* snapshot unavailable; live may still work */ });
-  spLoadLive().then(function () { setPill(); spState.page = 1; spRender(); })
+  spLoadLive().then(function () { setPill(); spAreaOptions(); spState.page = 1; spRender(); })
     .catch(function () { /* live unavailable; keep the snapshot */ });
 }
 function renderSpares() {
   var view = document.getElementById('view');
-  view.innerHTML = pageHead('Spare Management', 'Rolling Mill — Electrical Spares. One master list for every electrical spare in the rolling mill: stock, locator and PR status, live from the Google Sheet. (The portal spells this “Spare Management”; the sheet and the standalone site call it “Spare Managment”.)', SHEETS.spares.url, 'Master Spare List RM-Elec') +
-    '<section class="hero"><div><p class="hero-sub">Search by description or item code. The Chart of Inventory lists the same item code once per store location — this page adds those rows together, so the quantity shown is the true total across all locations.</p></div>' +
+  view.innerHTML = pageHead('Spare Management', 'Rolling Mill — Electrical Spares. The department’s 26 equipment lists in one place — one list per area — with stock, locator and PR status, live from the Google Sheet. (The portal spells this “Spare Management”; the sheet and the standalone site call it “Spare Managment”.)', SHEETS.spares.url, 'Master Spare List RM-Elec') +
+    '<section class="hero"><div><p class="hero-sub">Search by description or item code. Every item comes from the 26 equipment tabs of the Master Spare List — PT Motors, PT Drives, RHF PLC Cards, Crane Spares, General Spares and the rest — with live quantity and locator from the store and PR status from the PR sheet. The Chart of Inventory is the store’s mixed inventory (it also lists non-electrical stock), so it is never the item list here — only electrical spares appear.</p></div>' +
     '<div class="hero-actions"><button class="btn btn-outline" id="spRefreshBtn" type="button">Refresh data</button></div></section>' +
     '<div class="filters"><div class="search-box"><input id="spSearch" type="search" placeholder="Search description or item code…" autocomplete="off" aria-label="Search spare parts"><button id="spClearSearch" class="clear-btn" title="Clear search" hidden>&times;</button></div></div>' +
     '<section class="cards seven" id="sparesCards" aria-label="Summary">' +
@@ -1371,21 +1383,20 @@ function renderSpares() {
     '<button class="card" data-filter="pr-pending" type="button"><span class="card-label">PR pending</span><span class="card-num warn" id="spPrPending">—</span><span class="card-hint">Approved, awaiting receipt</span></button>' +
     '</section>' +
     '<section class="filters" aria-label="Filters">' +
-    '<label class="fld">Category<select id="spfCategory"><option value="all">All categories</option><option>Electrical</option><option>Refractory</option><option>Mechanical</option><option>Raw Material</option><option>General</option></select></label>' +
     '<label class="fld">Equipment area<select id="spfTab"><option value="all">All areas</option></select></label>' +
     '<label class="fld">PR status<select id="spfStatus"><option value="all">All statuses</option><option>Stock OK</option><option>PR Needed</option><option>PR Done</option><option>PR Pending</option></select></label>' +
     '<label class="fld">Stock level<select id="spfStock"><option value="all">Any quantity</option><option value="in">In stock (5+)</option><option value="low">Low stock (under 5)</option><option value="out">Out of stock (0)</option></select></label>' +
     '<label class="fld">Sort by<select id="spfSort"><option value="desc-asc">Description (A–Z)</option><option value="qty-desc">Quantity (high → low)</option><option value="qty-asc">Quantity (low → high)</option><option value="status">PR status</option></select></label>' +
     '<span class="result-count" id="spResultCount"></span></section>' +
-    '<section class="table-card"><div class="table-wrap"><table id="spTbl"><thead><tr><th>Description</th><th>Item code</th><th>Category</th><th class="num">On hand</th><th>Locator</th><th>Area</th><th>PR status</th></tr></thead>' +
-    '<tbody id="spTbody"><tr class="loading-row"><td colspan="7">Loading the master list…</td></tr></tbody></table></div><div class="pager" id="spPager"></div></section>' +
-    '<div class="notes"><div class="note"><strong>How stock is counted.</strong> The Chart of Inventory lists the same item code once per store location. This page adds those rows together, so the quantity shown is the true total across all locations, and every locator is listed.</div>' +
-    '<div class="note"><strong>How PR status is decided.</strong> Quantity 5 or more = <em>Stock OK</em>. Below 5, the item is looked up in the PR sheet: “Approved &amp; Received” = <em>PR Done</em>, “Approved &amp; Pending” = <em>PR Pending</em>, otherwise <em>PR Needed</em>.</div>' +
-    '<div class="note"><strong>Daily update.</strong> The store’s Chart is pasted into the sheet every day — keep pasting it as usual. This site merges duplicate rows automatically, so you always see one row per item with the total quantity.</div></div>' +
+    '<section class="table-card"><div class="table-wrap"><table id="spTbl"><thead><tr><th>Description</th><th>Item code</th><th class="num">On hand</th><th>Locator</th><th>Area</th><th>PR status</th></tr></thead>' +
+    '<tbody id="spTbody"><tr class="loading-row"><td colspan="6">Loading the master list…</td></tr></tbody></table></div><div class="pager" id="spPager"></div></section>' +
+    '<div class="notes"><div class="note"><strong>Where the list comes from.</strong> The 26 equipment tabs of the Master Spare List — one list per area. The same item code can appear in more than one area; it is shown once, with all its areas listed. Quantity and locator come from the tab itself (live from the store Chart behind it).</div>' +
+    '<div class="note"><strong>How PR status is decided.</strong> Quantity 5 or more = <em>Stock OK</em>. Below 5, the item is looked up in the PR sheet: “Approved &amp; Received” = <em>PR Done</em>, “Approved &amp; Pending” = <em>PR Pending</em>, otherwise <em>PR Needed</em>. The PR column inside the equipment tabs is a copy of this rule and can lag behind the PR sheet, so the site recomputes it from the live PR sheet.</div>' +
+    '<div class="note"><strong>Daily update.</strong> The store’s Chart is pasted into the sheet every day — keep pasting it as usual; the equipment tabs pick the quantities up from it. Rows whose item code still says “Item code need to open” have no code yet, so they are not listed here — open the code first (see Move Order Status → Item Code Open).</div></div>' +
     '<p class="src" style="font-size:12.5px;color:var(--faint)"><span id="spUpdatedAt"></span> · The standalone spares site stays live at <a href="https://pclwaqas786-ctrl.github.io/master-spare-list/" target="_blank" rel="noopener">pclwaqas786-ctrl.github.io/master-spare-list</a>.</p>';
   setPagePill('cached', 'Cached snapshot · 2 Dec 2026');
   spBind();
-  if (spState.items.length) { spRender(); spLoadLive().then(function () { spRender(); setPagePill('live', 'Live · Google Sheet'); }).catch(function () {}); }
+  if (spState.items.length) { spAreaOptions(); spRender(); spLoadLive().then(function () { spAreaOptions(); spRender(); setPagePill('live', 'Live · Google Sheet'); }).catch(function () {}); }
   else spBoot(false);
 }
 
@@ -1443,3 +1454,4 @@ function renderSOPs() {
 /* ================= boot ================= */
 buildNav();
 router();
+

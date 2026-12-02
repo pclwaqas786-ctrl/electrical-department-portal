@@ -32,8 +32,19 @@ Live site: https://pclwaqas786-ctrl.github.io/electrical-department-portal/
 
 The Spare Management page reuses the Master Spare List dashboard code
 (repo `pclwaqas786-ctrl/master-spare-list`, which stays live and untouched):
-same search/filters, Chart dedupe by item code, PR logic (qty ≥ 5 = Stock OK,
-else PR-sheet lookup), 50 rows/page.
+same search/filters, PR logic (qty ≥ 5 = Stock OK, else PR-sheet lookup),
+50 rows/page. **Corrected 2 Dec 2026 (user's call): the item list is the 26
+equipment tabs of the Master Spare List — NOT the Chart of Inventory.**
+The Chart is the store's mixed inventory (it also lists non-electrical stock
+such as welding electrodes, aluminium bricks and ramming machines), so it is
+never the item list here — only electrical spares appear. Quantity and locator
+come from the equipment tab itself (VLOOKUP from the Chart behind it); PR
+status is computed from quantity + the live PR sheet (the PR column inside the
+tabs lags behind the PR sheet — 105 of 858 tab values were stale on 2 Dec
+2026 — so the PR sheet wins). Rows whose item code still says “Item code need
+to open” have no code yet and are not listed (391 such rows on 2 Dec 2026);
+Sheet32 (Drawing Items) carries no item codes, so it contributes no items.
+Total: **1,529 electrical items** across 25 areas (2 Dec 2026 snapshot).
 
 ## How data loading works
 
@@ -61,8 +72,9 @@ else PR-sheet lookup), 50 rows/page.
 - `styles.css` — Naveena navy `#2D3949` + gold, same language as the spares dashboard
 - `app.js` — router, JSONP loader, table engine, all 19 pages, spares module
 - `snapshots.json` — cached snapshot per page (2 Dec 2026)
-- `chart-snapshot.json`, `tab-membership.json` — spares snapshots (copied from
-  the Master Spare List dashboard; the standalone site is the source of truth)
+- `spares-snapshot.json` — spares snapshot (2 Dec 2026), built from the 26
+  equipment tabs of the Master Spare List (1,529 items). The old Chart-derived
+  `chart-snapshot.json` / `tab-membership.json` were deleted with this change.
 
 ## Connecting a `.dev` domain later
 
