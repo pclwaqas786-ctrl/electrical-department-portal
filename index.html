@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>E&amp;I Department Portal — Naveena Steel Rolling Mill</title>
+<meta name="description" content="Naveena Steel Rolling Mill — Electrical & Instrumentation Department Portal. Roster, log sheet, readings, checklists, downtime, RCA, PR status, move orders, spares and history cards — live from Google Sheets (read-only).">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232D3949'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='18' font-weight='bold' fill='%23C9A227' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <button class="menu-btn" id="menuBtn" type="button" aria-label="Open navigation">&#9776; Menu</button>
+    <a class="brand" href="#/home">
+      <div class="brand-mark">N</div>
+      <div class="brand-text">
+        <div class="brand-name">NAVEENA <span>STEEL</span></div>
+        <div class="brand-sub">E&amp;I Department Portal — Rolling Mill</div>
+      </div>
+    </a>
+    <div class="live-pill" id="livePill" title="Data source">
+      <span class="dot" id="liveDot"></span><span id="liveText">Loading…</span>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <nav id="sideNav" aria-label="Portal sections"></nav>
+    <div class="side-foot">
+      Read-only portal.<br>
+      Data lives in Google Sheets; this site only reads it, never changes it.<br><br>
+      Powered by: Electrical Private Limited
+    </div>
+  </aside>
+
+  <main class="content">
+    <div id="view">
+      <div class="page-head"><h1>Loading…</h1><p class="sub">Loading the portal. If this stays here, check your connection and refresh.</p></div>
+    </div>
+    <footer class="footer">
+      <div class="footer-in">
+        <span>Naveena Steel Rolling Mill · E&amp;I Department</span>
+        <span id="updatedAt"></span>
+        <span>Powered by: Electrical Private Limited</span>
+      </div>
+    </footer>
+  </main>
+</div>
+
+<noscript><p style="padding:20px">This portal needs JavaScript to read the Google Sheets. Please enable JavaScript.</p></noscript>
+<script src="app.js"></script>
+</body>
+</html>
