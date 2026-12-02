@@ -80,8 +80,12 @@ function gviz(sheetId, sheet, tq) {
   ensureGVizHook();
   return new Promise(function (resolve, reject) {
     var id = String(++reqSeq);
+    /* NOTE: reqId must travel INSIDE tqx as `out:json;reqId:N` (semicolon
+       form). As a separate `&reqId=N` query param Google ignores it and
+       always replies reqId "0", so the response would never match a pending
+       request and live loading would hang until timeout. Verified 2 Dec 2026. */
     var url = 'https://docs.google.com/spreadsheets/d/' + sheetId +
-      '/gviz/tq?tqx=out:json&reqId=' + id +
+      '/gviz/tq?tqx=' + encodeURIComponent('out:json;reqId:' + id) +
       '&sheet=' + encodeURIComponent(sheet) + '&headers=0' +
       (tq ? '&tq=' + encodeURIComponent(tq) : '');
     var s = document.createElement('script');
