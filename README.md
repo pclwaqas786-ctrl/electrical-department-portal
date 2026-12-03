@@ -28,7 +28,7 @@ Live site: https://pclwaqas786-ctrl.github.io/electrical-department-portal/
 | `#/move-order` | Move Order Status | Move Order sheet |
 | `#/spares` | Spare Management | Master Spare List RM-Elec |
 | `#/history-cards` | History Cards (RM + 002) | 2 history-card sheets |
-| `#/sops` | SOPs | (empty — no SOPs published yet) |
+| `#/sops` | SOPs | 15 SOPs (images from the old Google Site carousel, hosted in `sops/` with lazy thumbnails + search + lightbox) |
 
 The Spare Management page reuses the Master Spare List dashboard code
 (repo `pclwaqas786-ctrl/master-spare-list`, which stays live and untouched):

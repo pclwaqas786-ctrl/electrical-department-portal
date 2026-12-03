@@ -1486,12 +1486,66 @@ function renderHistory() {
 }
 
 /* ================= SOPs ================= */
+var SOPS = [
+  {t:'SOP FOR PREVENTING TORCH CUTTING / WELDING IN FRONT OF HMDs & LOOPSCANNERS', f:'01-torch-cutting-hmd.jpg'},
+  {t:'SOP FOR STAND WITHDRAWL', f:'02-stand-withdrawl.jpg'},
+  {t:'SOP FOR STAND INSERTION', f:'03-stand-insertion.jpg'},
+  {t:'SOP BEFORE STARTING RHF', f:'04-before-starting-rhf.jpg'},
+  {t:'SOP FOR PQS PUMPS', f:'05-pqs-pumps.jpg'},
+  {t:'SOP FOR Heat Gap', f:'06-heat-gap.jpg'},
+  {t:'SOP FOR ET IH', f:'07-et-ih.jpg'},
+  {t:'SOP FOR Elind IH', f:'08-elind-ih.jpg'},
+  {t:'SOP FOR BOLONG BINDING MACHINE WIRE FEEDING', f:'09-bolong-binding.jpg'},
+  {t:'SOP FOR WELDING NEAR SENSTIVE ELECTRONIC EQUIPMENT', f:'10-welding-sensitive-equipment.jpg'},
+  {t:'SOP FOR STAFF SAFETY', f:'11-staff-safety.jpg'},
+  {t:'SOP FOR Resuming the Supply', f:'12-resuming-supply.jpg'},
+  {t:'SOP FOR MILL PULPITS', f:'13-mill-pulpits.jpg'},
+  {t:'SOP FOR CRANES MAINTANANCE', f:'14-cranes-maintenance.jpg'},
+  {t:'SOP FOR Breakdown', f:'15-breakdown.jpg'}
+];
+function sopCard(s, i) {
+  return '<button class="sop-card" onclick="openSop(' + i + ')">' +
+    '<span class="sop-thumb"><img src="sops/thumbs/' + s.f + '" alt="' + esc(s.t) + '" loading="lazy"></span>' +
+    '<span class="sop-title">' + esc(s.t) + '</span>' +
+    '<span class="sop-hint">Tap to view full SOP</span></button>';
+}
 function renderSOPs() {
   var view = document.getElementById('view');
-  view.innerHTML = pageHead('SOPs', 'Standard Operating Procedures for the E&I Department.', null, null) +
-    '<div class="empty-state"><strong>No SOPs published yet.</strong>The portal’s SOPs page has no content yet. When the department publishes its first SOP, it will appear here.</div>';
-  setPagePill('live', 'Live · Google Sheet');
-  setTopPill('live', 'Live · Google Sheet');
+  view.innerHTML = pageHead('SOPs', 'Standard Operating Procedures for the E&I Department — Naveena Steel Rolling Mill. Tap any SOP to read it.', null, null) +
+    '<div class="toolbar"><input id="sopSearch" type="search" placeholder="Search SOPs… (e.g. crane, RHF, safety)" oninput="filterSops(this.value)" autocomplete="off"></div>' +
+    '<div class="sop-grid" id="sopGrid">' + SOPS.map(sopCard).join('') + '</div>' +
+    '<div class="sop-empty" id="sopEmpty" style="display:none"><div class="empty-state"><strong>No SOP matches that search.</strong>Try a different word.</div></div>' +
+    '<div class="sop-lightbox" id="sopBox" style="display:none" onclick="if(event.target===this)closeSop()">' +
+      '<div class="sop-box-inner"><div class="sop-box-head"><span id="sopBoxTitle"></span>' +
+      '<span><a id="sopBoxFull" href="#" target="_blank" rel="noopener">Open full size</a> &nbsp;·&nbsp; <button class="sop-close" onclick="closeSop()">Close ✕</button></span></div>' +
+      '<img id="sopBoxImg" src="" alt=""></div></div>';
+  setPagePill('', '15 SOPs · Naveena Steel Rolling Mill');
+}
+function filterSops(q) {
+  q = (q || '').toLowerCase().trim();
+  var grid = document.getElementById('sopGrid');
+  var shown = 0;
+  var html = '';
+  SOPS.forEach(function(s, i) {
+    if (!q || s.t.toLowerCase().indexOf(q) !== -1) { html += sopCard(s, i); shown++; }
+  });
+  grid.innerHTML = html;
+  document.getElementById('sopEmpty').style.display = shown ? 'none' : 'block';
+}
+function openSop(i) {
+  var s = SOPS[i];
+  document.getElementById('sopBoxTitle').textContent = s.t;
+  document.getElementById('sopBoxFull').href = 'sops/' + s.f;
+  var img = document.getElementById('sopBoxImg');
+  img.src = 'sops/' + s.f;
+  img.alt = s.t;
+  document.getElementById('sopBox').style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+function closeSop() {
+  document.getElementById('sopBox').style.display = 'none';
+  document.getElementById('sopBoxImg').src = '';
+  document.body.style.overflow = '';
 }
 
 /* ================= boot ================= */
