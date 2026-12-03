@@ -215,7 +215,8 @@ var SHEETS = {
   moveorder:{ id: '1CTdRWtpuYTD5IA1-JjK7A8ZdeeqndLyMtGTwJcA0wDs', url: 'https://docs.google.com/spreadsheets/d/1CTdRWtpuYTD5IA1-JjK7A8ZdeeqndLyMtGTwJcA0wDs/edit' },
   spares:   { id: '1JeJnZPkDVePPoTe5A3aVmeb1mZMYFBFcdzAwMPOxFg4', url: 'https://docs.google.com/spreadsheets/d/1JeJnZPkDVePPoTe5A3aVmeb1mZMYFBFcdzAwMPOxFg4/edit' },
   histRM:   { id: '1OpulbX0OeIE-xi_o88DCKlT64vg0AClzc2Wpskic-3k', url: 'https://docs.google.com/spreadsheets/d/1OpulbX0OeIE-xi_o88DCKlT64vg0AClzc2Wpskic-3k/edit' },
-  hist002:  { id: '1IJp5U_s2aD-aFEh53ML3H0hFch8eqcGWy3VHeRJvPAo', url: 'https://docs.google.com/spreadsheets/d/1IJp5U_s2aD-aFEh53ML3H0hFch8eqcGWy3VHeRJvPAo/edit' }
+  hist002:  { id: '1IJp5U_s2aD-aFEh53ML3H0hFch8eqcGWy3VHeRJvPAo', url: 'https://docs.google.com/spreadsheets/d/1IJp5U_s2aD-aFEh53ML3H0hFch8eqcGWy3VHeRJvPAo/edit' },
+  demo:     { id: '1vJXjky7TQK-3YASS9XbhdHCCgz7zW5u1Er2SZpYXHbA', url: 'https://docs.google.com/spreadsheets/d/1vJXjky7TQK-3YASS9XbhdHCCgz7zW5u1Er2SZpYXHbA/edit' }
 };
 var ENERGY_COLS = ['DATE', 'INC READ', 'INC KWH', '5MVA 1 READ', '5MVA 1 KWH', '5MVA 2 READ', '5MVA 2 KWH', 'IH ET READ', 'IH ET KWH', 'IH ELIND READ', 'IH ELIND KWH', '2.5MVA1 READ', '2.5MVA1 KWH', '2.5MVA2 READ', '2.5MVA2 KWH', 'DIFFERENCE', 'ENTRY BY', 'SIZE(MM)', 'REMARKS'];
 var LOG_COLS = ['ID', 'DATE', 'SHIFT', 'MAIN LOCATION', 'EQUIPMENT', 'SUB-EQUIPMENT', 'CATEGORY', 'FAULT TAG / ACTIVITY', 'ROOT CAUSE', 'REMEDIAL ACTION', 'MATERIAL USED', 'QUANTITY', 'ITEM NUMBER', 'MOVE ORDER NUMBER', 'DOWNTIME', 'REPAIRED BY', 'VERIFIED BY', 'REMARKS'];
@@ -251,7 +252,9 @@ var NAV = [
   { group: 'Records' },
   { r: 'spares', label: 'Spare Management', ico: 'S' },
   { r: 'history-cards', label: 'History Cards', ico: 'H' },
-  { r: 'sops', label: 'SOPs', ico: 'S' }
+  { r: 'sops', label: 'SOPs', ico: 'S' },
+  { group: 'Demo' },
+  { r: 'demo', label: 'Demo — Test Sheet', ico: 'D' }
 ];
 var ROUTES = {
   'home': renderHome, 'roster': renderRoster, 'log-sheet': renderLogSheet,
@@ -259,7 +262,8 @@ var ROUTES = {
   'cellar': renderCellar, 'checklists': renderChecklists, 'greasing': renderGreasing,
   'preventive': renderPreventive, 'reports': renderReports, 'downtime': renderDowntime,
   'rca': renderRCA, 'pr-status': renderPR, 'move-order': renderMoveOrder,
-  'spares': renderSpares, 'history-cards': renderHistory, 'sops': renderSOPs
+  'spares': renderSpares, 'history-cards': renderHistory, 'sops': renderSOPs,
+  'demo': renderDemo
 };
 function buildNav() {
   var html = '';
@@ -744,6 +748,9 @@ function renderCompressor() {
 }
 function renderCellar() {
   renderReadingPage({ title: 'Cellar Area Readings', sub: 'Cellar Area Daily Inspection — hydraulic units, lubrication units, air-oil unit, PQS and DM pumps. Newest first.', sheetKey: 'cellar', tab: 'Sheet1', snapKey: 'cellar', snapCols: CELLAR_COLS });
+}
+function renderDemo() {
+  renderReadingPage({ title: 'Demo — Test Sheet', sub: 'This page reads live from the "Portal Demo — Test Sheet" Google Sheet. Edit a cell in the sheet and refresh this page — the change appears here by itself, no code change needed.', sheetKey: 'demo', tab: 'Demo Log', snapKey: 'demo', snapCols: ['Date', 'Equipment', 'Fault / Activity', 'Shift', 'Status'] });
 }
 
 /* ---- wide reading-sheet column labels (verified 2 Dec 2026, headers=1) ---- */
