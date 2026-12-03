@@ -171,12 +171,40 @@ function processGrid(grid, opts) {
   });
   // drop fully-empty rows
   rows = rows.filter(function (r) { return nonEmptyCount(r) > 0; });
+  // drop spacer columns: blank in the header AND blank in every data row.
+  // They only add width and a "Column N" header. Relabel runs first, so a
+  // column the page names is always kept. (3 Dec 2026 — portal-wide fix.)
+  var keep = [];
+  for (var j = 0; j < cols.length; j++) {
+    var any = cols[j] !== '';
+    if (!any) for (var i = 0; i < rows.length; i++) {
+      if (String(rows[i][j] == null ? '' : rows[i][j]).trim() !== '') { any = true; break; }
+    }
+    if (any) keep.push(j);
+  }
+  if (keep.length < cols.length) {
+    cols = keep.map(function (j) { return cols[j]; });
+    rows = rows.map(function (r) { return keep.map(function (j) { return r[j]; }); });
+  }
   return { cols: cols, rows: rows };
 }
 function fetchGrid(sheetId, tab, opts) {
   return gviz(sheetId, tab).then(function (table) {
     return processGrid(tableToGrid(table), opts);
   });
+}
+/* ---- fill blank live column labels from a verified fallback list ----
+   The sheet's header row leaves many cells blank (the portal then shows
+   "Column N"). Where the live label is blank, use the fallback at the same
+   index; a real sheet label always wins. (3 Dec 2026.) */
+function mergeCols(live, fallback) {
+  if (!fallback) return live;
+  var out = [];
+  for (var i = 0; i < live.length; i++) {
+    var v = live[i];
+    out.push(v && String(v).trim() !== '' ? v : (fallback[i] != null && String(fallback[i]).trim() !== '' ? fallback[i] : v));
+  }
+  return out;
 }
 
 /* ================= snapshots ================= */
@@ -220,6 +248,11 @@ var SHEETS = {
 };
 var ENERGY_COLS = ['DATE', 'INC READ', 'INC KWH', '5MVA 1 READ', '5MVA 1 KWH', '5MVA 2 READ', '5MVA 2 KWH', 'IH ET READ', 'IH ET KWH', 'IH ELIND READ', 'IH ELIND KWH', '2.5MVA1 READ', '2.5MVA1 KWH', '2.5MVA2 READ', '2.5MVA2 KWH', 'DIFFERENCE', 'ENTRY BY', 'SIZE(MM)', 'REMARKS'];
 var LOG_COLS = ['ID', 'DATE', 'SHIFT', 'MAIN LOCATION', 'EQUIPMENT', 'SUB-EQUIPMENT', 'CATEGORY', 'FAULT TAG / ACTIVITY', 'ROOT CAUSE', 'REMEDIAL ACTION', 'MATERIAL USED', 'QUANTITY', 'ITEM NUMBER', 'MOVE ORDER NUMBER', 'DOWNTIME', 'REPAIRED BY', 'VERIFIED BY', 'REMARKS'];
+/* PR tab columns (verified 3 Dec 2026 from the PR sheet: A=DESCRIPTION,
+   B=ITEM CODE, C=PR QUANTITY, D=PR #, E=PO #, F=Status, G=Approved date,
+   H=Received DATE, I=Location, J=On hand Qty). The sheet's own header row
+   leaves C/D/E/G/H/I/J blank, so the portal fills them from here. */
+var PR_COLS = ['Description', 'Item Code', 'PR Quantity', 'PR #', 'PO #', 'Status', 'Approved Date', 'Received Date', 'Location', 'On Hand Qty', 'Remarks'];
 var DT_DETAIL_COLS = ['Date', 'Month', 'Downtime Mints', 'Reasons', 'Equipment', 'Fault', 'Action', 'Accumulative DT (mins)', 'Accumulative DT (hrs)'];
 var HIST_RM_COLS = ['DATE', 'SHIFT', 'MAIN LOCATION', 'EQUIPMENT', 'SUB-EQUIPMENT', 'CATEGORY', 'FAULT TAG / ACTIVITY', 'ROOT CAUSE', 'REMEDIAL ACTION', 'MATERIAL USED', 'QUANTITY', 'REPAIRED BY', 'VERIFIED BY', 'REMARKS', 'MO #'];
 var HIST_002_COLS = ['ID', 'DATE', 'SHIFT', 'MAIN LOCATION', 'EQUIPMENT', 'SUB-EQUIPMENT', 'CATEGORY', 'FAULT TAG / ACTIVITY', 'ROOT CAUSE', 'REMEDIAL ACTION', 'MATERIAL USED', 'QUANTITY', 'ITEM NUMBER', 'MOVE ORDER NUMBER', 'DOWNTIME', 'REPAIRED BY', 'VERIFIED BY', 'REMARKS'];
@@ -672,7 +705,7 @@ function renderLogSheet() {
     if (useSnap && idx === 0 && snap) showData(LOG_COLS, snap.rows.slice().reverse(), false);
     else body.innerHTML = loadingHTML('Loading the ' + tab + ' log…');
     fetchGrid(SHEETS.log.id, tab).then(function (g) {
-      showData(g.cols.length ? g.cols : LOG_COLS, g.rows, true);
+      showData(mergeCols(g.cols, LOG_COLS), g.rows, true);
     }).catch(function () {
       if (!(useSnap && idx === 0 && snap)) body.innerHTML = notSharedHTML(tab);
     });
@@ -691,10 +724,19 @@ function renderMV() {
   var tv = null, monthFilter = '';
   function showData(rows, live) {
     body.innerHTML = '<div id="mvTable"></div>';
+    // month filter as a dropdown: an empty <input type="month"> renders as
+    // "---------- ----" in Chrome, which looks broken. (3 Dec 2026.)
+    var months = {};
+    rows.forEach(function (r) { var k = dateKey(r[0]); if (k) months[k] = 1; });
+    var mlist = Object.keys(months).sort().reverse();
+    var monthOpts = '<option value="">All months</option>' + mlist.map(function (k) {
+      var p = k.split('-');
+      return '<option value="' + k + '"' + (monthFilter === k ? ' selected' : '') + '>' + MONTHS_FULL[+p[1] - 1] + ' ' + p[0] + '</option>';
+    }).join('');
     tv = new TableView(document.getElementById('mvTable'), {
       cols: ENERGY_COLS, rows: rows, dateCol: 0, search: true,
       searchPlaceholder: 'Search readings…',
-      extraControls: '<label class="fld">Month<input type="month" id="mvMonth" value=""></label>',
+      extraControls: '<label class="fld">Month<select id="mvMonth">' + monthOpts + '</select></label>',
       numCols: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     });
     tv.extraFilter = function (r) {
@@ -735,7 +777,7 @@ function renderReadingPage(opts) {
     showData(cols, snap.rows.slice().reverse(), false);
   } else body.innerHTML = loadingHTML('Loading ' + opts.title.toLowerCase() + '…');
   fetchGrid(SHEETS[opts.sheetKey].id, opts.tab).then(function (g) {
-    showData(g.cols, g.rows, true);
+    showData(mergeCols(g.cols, opts.snapCols), g.rows, true);
   }).catch(function () {
     if (!snap) body.innerHTML = notSharedHTML(opts.tab);
   });
@@ -819,6 +861,20 @@ function renderGreasing() {
     subTabsHTML(tabNames, 0, 'grease') + '<div id="grBody"></div>';
   var body = document.getElementById('grBody');
   var snap = snapPage('greasing');
+  /* Greasing list tab: the sheet's header row leaves several cells blank.
+     Names below are the portal's best read of the sheet (3 Dec 2026):
+     A=S.No, D=Qty, I/J=grease qty DE/NDE, K=interval, L/M=last-used qty,
+     N=First Greasing Date (O/P are Second/Third Greasing Date). */
+  function greasingRelabel(cols) {
+    if (!cols[0]) cols[0] = 'S.No';
+    if (!cols[3]) cols[3] = 'Qty';
+    if (!cols[8]) cols[8] = 'Grease Qty DE (g)';
+    if (!cols[9]) cols[9] = 'Grease Qty NDE (g)';
+    if (!cols[10]) cols[10] = 'Interval (hrs)';
+    if (!cols[11]) cols[11] = 'Used DE (g)';
+    if (!cols[12]) cols[12] = 'Used NDE (g)';
+    if (!cols[13]) cols[13] = 'First Greasing Date';
+  }
   function showData(cols, rows, live) {
     body.innerHTML = '<div id="grTable"></div>';
     new TableView(document.getElementById('grTable'), { cols: cols, rows: rows, search: true, searchPlaceholder: 'Search area, motor, bearing…' });
@@ -826,11 +882,12 @@ function renderGreasing() {
   }
   function loadTab(idx) {
     var tab = tabs[idx];
+    var relabel = idx === 0 ? greasingRelabel : null;
     if (idx === 0 && snap) {
-      var proc = processGrid(snap.rows, { headerRow: 0 });
+      var proc = processGrid(snap.rows, { headerRow: 0, relabel: relabel });
       showData(proc.cols, proc.rows, false);
     } else body.innerHTML = loadingHTML('Loading ' + tabNames[idx] + '…');
-    fetchGrid(SHEETS.greasing.id, tab).then(function (g) {
+    fetchGrid(SHEETS.greasing.id, tab, { relabel: relabel }).then(function (g) {
       showData(g.cols, g.rows, true);
     }).catch(function () {
       if (!(idx === 0 && snap)) body.innerHTML = notSharedHTML(tab);
@@ -856,10 +913,10 @@ function renderPreventive() {
     setPagePill(live ? 'live' : 'cached', live ? 'Live · Google Sheet' : 'Cached snapshot · 2 Dec 2026');
   }
   if (snap) {
-    var proc = processGrid(snap.rows, { headerRow: 0 });
+    var proc = processGrid(snap.rows, { headerRow: 0, relabel: function (cols) { if (!cols[0]) cols[0] = 'Date'; } });
     showData(proc.cols, proc.rows, false);
   } else body.innerHTML = loadingHTML('Loading preventive logs…');
-  fetchGrid(SHEETS.preventive.id, 'Sheet1').then(function (g) {
+  fetchGrid(SHEETS.preventive.id, 'Sheet1', { relabel: function (cols) { if (!cols[0]) cols[0] = 'Date'; } }).then(function (g) {
     showData(g.cols, g.rows, true);
   }).catch(function () {
     if (!snap) body.innerHTML = notSharedHTML('Sheet1');
@@ -942,10 +999,10 @@ function renderRCA() {
     setPagePill(live ? 'live' : 'cached', live ? 'Live · Google Sheet' : 'Cached snapshot · 2 Dec 2026');
   }
   if (snap) {
-    var proc = processGrid(snap.rows, { headerRow: 1 });
+    var proc = processGrid(snap.rows, { headerRow: 1, relabel: function (cols) { if (!cols[8]) cols[8] = 'Sr No'; } });
     showData(proc.cols, proc.rows, false);
   } else body.innerHTML = loadingHTML('Loading RCA records…');
-  fetchGrid(SHEETS.rca.id, 'ORIGINAL').then(function (g) {
+  fetchGrid(SHEETS.rca.id, 'ORIGINAL', { relabel: function (cols) { if (!cols[8]) cols[8] = 'Sr No'; } }).then(function (g) {
     showData(g.cols, g.rows, true);
   }).catch(function () {
     if (!snap) body.innerHTML = notSharedHTML('ORIGINAL');
@@ -995,10 +1052,10 @@ function renderPR() {
     var tab = tabs[idx];
     if (idx === 0 && snap) {
       var proc = processGrid(snap.rows, { headerRow: 0 });
-      showData(proc.cols, proc.rows, false, 0);
+      showData(mergeCols(proc.cols, PR_COLS), proc.rows, false, 0);
     } else body.innerHTML = loadingHTML('Loading ' + tab + '…');
     fetchGrid(SHEETS.pr.id, tab).then(function (g) {
-      showData(g.cols, g.rows, true, idx);
+      showData(idx === 0 ? mergeCols(g.cols, PR_COLS) : g.cols, g.rows, true, idx);
     }).catch(function () {
       if (!(idx === 0 && snap)) body.innerHTML = notSharedHTML(tab);
     });
@@ -1026,10 +1083,10 @@ function renderMoveOrder() {
   function loadTab(idx) {
     var tab = tabs[idx];
     if (idx === 0 && snap) {
-      var proc = processGrid(snap.rows, { headerRow: 0, relabel: function (cols) { if (!cols[0]) cols[0] = 'Date'; if (!cols[1]) cols[1] = 'Move Order #'; } });
+      var proc = processGrid(snap.rows, { headerRow: 0, relabel: function (cols) { if (!cols[0]) cols[0] = 'Date'; if (!cols[1]) cols[1] = 'Move Order #'; if (!cols[4]) cols[4] = 'Qty'; if (!cols[5]) cols[5] = 'Amount'; if (!cols[6]) cols[6] = 'Rate'; if (!cols[7]) cols[7] = 'PR Status'; } });
       showData(proc.cols, proc.rows, false);
     } else body.innerHTML = loadingHTML('Loading ' + tab + '…');
-    fetchGrid(SHEETS.moveorder.id, tab, { relabel: function (cols) { if (tab === 'ELEC-6' || tab === 'ELEC-7') { if (!cols[0]) cols[0] = 'Date'; if (!cols[1]) cols[1] = 'Move Order #'; } } }).then(function (g) {
+    fetchGrid(SHEETS.moveorder.id, tab, { relabel: function (cols) { if (tab === 'ELEC-6' || tab === 'ELEC-7') { if (!cols[0]) cols[0] = 'Date'; if (!cols[1]) cols[1] = 'Move Order #'; if (!cols[4]) cols[4] = 'Qty'; if (!cols[5]) cols[5] = 'Amount'; if (!cols[6]) cols[6] = 'Rate'; if (!cols[7]) cols[7] = 'PR Status'; } } }).then(function (g) {
       showData(g.cols, g.rows, true);
     }).catch(function () {
       if (!(idx === 0 && snap)) body.innerHTML = notSharedHTML(tab);
@@ -1418,7 +1475,7 @@ function renderHistory() {
     if (snap) showData(src.defCols, snap.rows.slice().reverse(), false, src.dateCol);
     else body.innerHTML = loadingHTML('Loading ' + curTab + ' history…');
     fetchGrid(SHEETS[src.key].id, curTab).then(function (g) {
-      showData(g.cols.length ? g.cols : src.defCols, g.rows, true, src.dateCol);
+      showData(mergeCols(g.cols, src.defCols), g.rows, true, src.dateCol);
     }).catch(function () {
       if (!snap) body.innerHTML = notSharedHTML(curTab);
     });
