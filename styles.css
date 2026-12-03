@@ -147,6 +147,19 @@ td .cell-false{color:var(--faint)}
 .badge.grey{background:#EEF1F4;color:var(--muted)}
 .badge.rejected{background:var(--red-bg);color:var(--red)}
 
+/* ---- spares table: fit a 1024px plant PC, no side-scroll needed ----
+   The item code is a long nowrap monospace string, so the table used to be
+   wider than the content column and its horizontal scrollbar sat 50 rows
+   below the fold. Let the code + locator wrap, tighten padding, and cap
+   the table height so its scrollbars stay on screen. */
+table#spTbl{min-width:0}
+#spTbl td.code{white-space:normal;word-break:break-all}
+#spTbl td.loc{word-break:break-all}
+#spTbl td,#spTbl th{padding:8px}
+#spTbl .qty-bar{width:40px}
+#spTbl .qty-num{min-width:36px}
+.sp-table-wrap{max-height:calc(100vh - 230px);overflow:auto}
+
 /* ---- bar chart (native, no embeds) ---- */
 .chart-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;margin-bottom:16px}
 .chart-card h2{margin-bottom:2px}

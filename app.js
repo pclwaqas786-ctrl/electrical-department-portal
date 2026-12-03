@@ -1370,7 +1370,7 @@ function renderSpares() {
     '<label class="fld">Stock level<select id="spfStock"><option value="all">Any quantity</option><option value="in">In stock (5+)</option><option value="low">Low stock (under 5)</option><option value="out">Out of stock (0)</option></select></label>' +
     '<label class="fld">Sort by<select id="spfSort"><option value="desc-asc">Description (A–Z)</option><option value="qty-desc">Quantity (high → low)</option><option value="qty-asc">Quantity (low → high)</option><option value="status">PR status</option></select></label>' +
     '<span class="result-count" id="spResultCount"></span></section>' +
-    '<section class="table-card"><div class="table-wrap"><table id="spTbl"><thead><tr><th>Description</th><th>Item code</th><th class="num">On hand</th><th>Locator</th><th>Area</th><th>PR status</th></tr></thead>' +
+    '<section class="table-card"><div class="table-wrap sp-table-wrap"><table id="spTbl"><thead><tr><th>Description</th><th>Item code</th><th class="num">On hand</th><th>Locator</th><th>Area</th><th>PR status</th></tr></thead>' +
     '<tbody id="spTbody"><tr class="loading-row"><td colspan="6">Loading the master list…</td></tr></tbody></table></div><div class="pager" id="spPager"></div></section>' +
     '<p class="src" style="font-size:12.5px;color:var(--faint)"><span id="spUpdatedAt"></span></p>';
   setPagePill('cached', 'Cached snapshot · 2 Dec 2026');
