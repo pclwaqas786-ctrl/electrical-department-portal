@@ -227,3 +227,7 @@ table#spTbl{min-width:0}
   h1{font-size:21px}
   .result-count{margin-left:0}
 }
+
+/* ---- ISO Improvement page ---- */
+.iso-wrap{max-height:none}
+.iso-status{padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:#fff;color:var(--text)}

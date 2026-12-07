@@ -7,7 +7,7 @@ to any sheet. The live Google Site and all Sheets keep working untouched.
 
 Live site: https://pclwaqas786-ctrl.github.io/electrical-department-portal/
 
-## Pages (19, hash-routed single-page app)
+## Pages (20, hash-routed single-page app)
 
 | Route | Page | Data source |
 |---|---|---|
@@ -29,6 +29,7 @@ Live site: https://pclwaqas786-ctrl.github.io/electrical-department-portal/
 | `#/spares` | Spare Management | Master Spare List RM-Elec |
 | `#/history-cards` | History Cards (RM + 002) | 2 history-card sheets |
 | `#/sops` | SOPs | 15 SOPs (images from the old Google Site carousel, hosted in `sops/` with lazy thumbnails + search + lightbox) |
+| `#/iso-improvement` | ISO Improvement — gap register, action plan, KPI targets, live record-freshness panel | Live activity sheets + 07 Dec 2026 ISO assessment (rating 2/5) |
 
 The Spare Management page reuses the Master Spare List dashboard code
 (repo `pclwaqas786-ctrl/master-spare-list`, which stays live and untouched):
@@ -70,7 +71,7 @@ Total: **1,529 electrical items** across 25 areas (2 Dec 2026 snapshot).
 
 - `index.html` — app shell (sidebar nav, top bar, `#view`)
 - `styles.css` — Naveena navy `#2D3949` + gold, same language as the spares dashboard
-- `app.js` — router, JSONP loader, table engine, all 19 pages, spares module
+- `app.js` — router, JSONP loader, table engine, all 20 pages, spares module
 - `snapshots.json` — cached snapshot per page (2 Dec 2026)
 - `spares-snapshot.json` — spares snapshot (2 Dec 2026), built from the 26
   equipment tabs of the Master Spare List (1,529 items). The old Chart-derived
@@ -88,3 +89,14 @@ domain is ready, point it at this site with:
    with HTTPS enforced.
 
 Do not add the CNAME file before the DNS record exists.
+
+## ISO Improvement programme (started 07 Dec 2026)
+
+The `#/iso-improvement` page carries the 07 Dec 2026 maintenance assessment
+(ISO 9001 / 55001 / 45001 / 50001, overall rating 2/5): a live record-freshness
+panel (last entry date per activity sheet, with a negative-KWH alert on MV
+Readings), the 14-item gap register, the 18-item action plan and KPI targets
+vs current position. Action status can be set on the page for the weekly
+review; it is saved in that browser only (`localStorage`) and never writes to
+any sheet. The signed management report
+(`Maintenance-ISO-Gap-Report-Action-Plan-07Dec2026`) remains the official record.
