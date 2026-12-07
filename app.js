@@ -286,8 +286,6 @@ var NAV = [
   { r: 'spares', label: 'Spare Management', ico: 'S' },
   { r: 'history-cards', label: 'History Cards', ico: 'H' },
   { r: 'sops', label: 'SOPs', ico: 'S' },
-  { group: 'Improvement' },
-  { r: 'iso-improvement', label: 'ISO Improvement', ico: 'I' },
   { group: 'Demo' },
   { r: 'demo', label: 'Demo — Test Sheet', ico: 'D' }
 ];
@@ -298,7 +296,7 @@ var ROUTES = {
   'preventive': renderPreventive, 'reports': renderReports, 'downtime': renderDowntime,
   'rca': renderRCA, 'pr-status': renderPR, 'move-order': renderMoveOrder,
   'spares': renderSpares, 'history-cards': renderHistory, 'sops': renderSOPs,
-  'demo': renderDemo, 'iso-improvement': renderISO
+  'demo': renderDemo
 };
 function buildNav() {
   var html = '';
@@ -1550,172 +1548,6 @@ function closeSop() {
   document.body.style.overflow = '';
 }
 
-
-/* ================= ISO IMPROVEMENT (7 Dec 2026 assessment) =================
-   Maintenance excellence programme started 7 Dec 2026.
-   Verdict: system exists, audit evidence is weak (2/5).
-   Live freshness panel reads the same sheets as the activity pages;
-   gap register / action plan / KPI targets are the 7 Dec 2026 assessment
-   (full report: Maintenance-ISO-Gap-Report-Action-Plan-07Dec2026).
-   Action status is saved in this browser only (localStorage) for the
-   weekly review; it does not write to any sheet. */
-var ISO_GAPS = [
-  ['Daily readings discipline', 'Pump / Compressor / Cellar stopped 24 Nov 2026; December blank', 'ISO 9001 7.1.3, 9.1', 1],
-  ['Data validation', '07 Dec MV row: all KWH negative (INC -97,510,000); blank IDs, year-0002 date in Log Sheet', 'ISO 9001 7.5, 9.1', 1],
-  ['Temperature monitoring', 'Pump temperature "-" almost all year; Compressor temperature 0.0', 'ISO 9001 7.1.3; ISO 55001', 1],
-  ['Checklists / document control', 'December EOT checklist blank; header still "MONTH: JUNE 2022"; vibration sheets blank templates', 'ISO 9001 7.5', 1],
-  ['Preventive maintenance', 'Preventive Logs: 12 entries only (Aug-Sep); no due-date system, PM compliance not measurable', 'ISO 9001 7.1.3; ISO 55001', 1],
-  ['Greasing / lubrication', 'Last greasing 27 Mar 2026; 2nd/3rd greasing dates empty; no next-due control', 'ISO 55001', 1],
-  ['Downtime & root cause', 'Root Cause 51%, Verified By 71%, Downtime 0% in Log Sheet; downtime detail stopped after Sep', 'ISO 9001 10.2', 2],
-  ['Asset register & criticality', 'Generic equipment names ("Instruments", "Equipments"); no tag IDs, no A/B/C class', 'ISO 55001', 2],
-  ['Calibration', 'No calibration register on the portal (instrument / last / next due)', 'ISO 9001 7.1.5', 2],
-  ['Abnormal action closure', '29 abnormal Pump Room readings on 27 dates, no recorded action closure', 'ISO 9001 10.2', 1],
-  ['Safety records (PTW / LOTO)', 'No PTW / LOTO records visible on the portal', 'ISO 45001', 2],
-  ['Energy performance', 'Only kWh recorded; no EnPI (kWh/ton) or baseline', 'ISO 50001', 2],
-  ['Spares / PR control', '38 PRs pending; Location 6% filled; no min/max or PR ageing', 'ISO 9001 7.1.3', 3],
-  ['Condition monitoring', 'Vibration checklist blank, no ISO 20816 limits; no thermography records', 'ISO 20816; ISO 55001', 2]
-];
-var ISO_ACTIONS = [
-  ['Correct 07 Dec MV row (negative KWH); re-verify 03 + 07 Dec energy figures', 'Incharge', '08 Dec 2026', 'Urgent'],
-  ['Restart daily entry: Pump / Compressor / Cellar, from today, no back-dating; record actual temperature', 'Incharge', '08 Dec 2026', 'Urgent'],
-  ['Start December EOT checklist today; fix month header; sign daily; explain 01-07 Dec blank, no retrospective ticking', 'Incharge', '08 Dec 2026', 'Urgent'],
-  ['Data validation: block negative KWH, dropdowns for Equipment/Category/Status, mandatory temperature + Entry By', 'Electrical team', '31 Dec 2026', 'High'],
-  ['Weekly Abnormal Summary review: action, owner, closure date for every abnormal reading (29 flagged first)', 'Line Manager', 'Weekly from 14 Dec 2026', 'High'],
-  ['Document control: doc number, revision, date, owner, approval on every sheet; remove JUNE 2022 header', 'Electrical team', '31 Dec 2026', 'High'],
-  ['Calibration register: every meter/instrument, last calibration, next due, certificate reference', 'Incharge', '15 Jan 2027', 'High'],
-  ['Weekly 30-min maintenance review: PM compliance, abnormal actions, PR ageing, top-5 downtime; minutes recorded', 'Line Manager', 'Weekly from 14 Dec 2026', 'High'],
-  ['Asset register: tag ID, location, A/B/C criticality; Log Sheet uses tag IDs instead of generic names', 'Electrical team', '28 Feb 2027', 'Medium'],
-  ['PM task list per critical asset with frequency + due-date system; PM compliance reported monthly', 'Incharge', '28 Feb 2027', 'High'],
-  ['Revive greasing route: grease type/qty/interval, auto next-due date per bearing point', 'Incharge', '31 Jan 2027', 'Medium'],
-  ['Vibration route with ISO 20816 limits; monthly thermography of electrical panels', 'Electrical team', '28 Feb 2027', 'Medium'],
-  ['Downtime coding 100%: equipment + fault + action + minutes; Root Cause and Verified By mandatory', 'Incharge', '31 Jan 2027', 'High'],
-  ['Spares control: min/max for critical spares, Location filled, monthly PR ageing report', 'Electrical team', '31 Jan 2027', 'Medium'],
-  ['Portal work-order flow: complaint - work order - assign - complete - verify - close, time-stamped', 'Electrical team', '30 Jun 2027', 'Medium'],
-  ['Condition monitoring on A-class pumps/compressors/IH: online vibration + temperature, alarms defined', 'Line Manager', '30 Jun 2027', 'Low'],
-  ['Energy EnPI: kWh per ton of production, baseline, monthly comparison', 'Electrical team', '31 Mar 2027', 'Medium'],
-  ['Internal audit of maintenance records + training/competence matrix', 'Line Manager', '30 Jun 2027', 'Medium']
-];
-var ISO_KPIS = [
-  ['PM compliance', '90%+', 'Not measurable - no due-date system'],
-  ['Planned work ratio', '80%+', 'Not measurable - no work-order system'],
-  ['Reactive work ratio', 'Below 10%', 'Not measurable'],
-  ['Schedule compliance', 'About 90%', 'Not measurable'],
-  ['Daily reading compliance', '100%', '0% since 24 Nov 2026'],
-  ['Checklist compliance', '100%', '0% in December (to 07 Dec)'],
-  ['Abnormal action closure (7 days)', '90%+', '29 flagged, closure not recorded'],
-  ['Downtime capture', '100%', '0%'],
-  ['Root cause completion', '95%+', '51%'],
-  ['MTBF / MTTR', 'Trend improving', 'Not measurable - downtime not recorded'],
-  ['Calibration overdue', '0', 'Unknown - no register'],
-  ['PR ageing >60 days', 'Reviewed 100%', '38 PRs pending, ageing not reported'],
-  ['Energy EnPI (kWh/ton)', 'Trend improving', 'Not defined - only kWh recorded']
-];
-function isoStatusStore() {
-  try { return JSON.parse(localStorage.getItem('isoActionStatus') || '{}'); }
-  catch (e) { return {}; }
-}
-function isoSetStatus(i, v) {
-  var s = isoStatusStore(); s[i] = v;
-  try { localStorage.setItem('isoActionStatus', JSON.stringify(s)); } catch (e) {}
-  var done = ISO_ACTIONS.filter(function (_, j) { return s[j] === 'Done'; }).length;
-  var el = document.getElementById('isoProgress');
-  if (el) el.textContent = done + ' of ' + ISO_ACTIONS.length + ' actions done (status saved in this browser)';
-}
-function isoTable(head, rowsHtml) {
-  return '<div class="table-card"><div class="table-wrap iso-wrap"><table>' +
-    '<thead><tr>' + head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead>' +
-    '<tbody>' + rowsHtml + '</tbody></table></div></div>';
-}
-function renderISO() {
-  var view = document.getElementById('view');
-  var store = isoStatusStore();
-  var doneCount = ISO_ACTIONS.filter(function (_, j) { return store[j] === 'Done'; }).length;
-
-  var gapRows = ISO_GAPS.map(function (g) {
-    var badge = g[3] <= 1 ? 'needed' : (g[3] === 2 ? 'pending' : 'grey');
-    return '<tr><td class="desc">' + esc(g[0]) + '</td><td>' + esc(g[1]) + '</td>' +
-      '<td class="mono">' + esc(g[2]) + '</td>' +
-      '<td><span class="badge ' + badge + '">' + g[3] + ' / 5</span></td></tr>';
-  }).join('');
-
-  var actRows = ISO_ACTIONS.map(function (a, i) {
-    var st = store[i] || 'Not started';
-    var opts = ['Not started', 'In progress', 'Done'].map(function (o) {
-      return '<option' + (o === st ? ' selected' : '') + '>' + o + '</option>';
-    }).join('');
-    var pb = a[3] === 'Urgent' ? 'needed' : (a[3] === 'High' ? 'pending' : 'grey');
-    return '<tr><td class="mono">' + (i + 1) + '</td><td>' + esc(a[0]) + '</td>' +
-      '<td>' + esc(a[1]) + '</td><td class="mono">' + esc(a[2]) + '</td>' +
-      '<td><span class="badge ' + pb + '">' + esc(a[3]) + '</span></td>' +
-      '<td><select class="iso-status" onchange="isoSetStatus(' + i + ', this.value)">' + opts + '</select></td></tr>';
-  }).join('');
-
-  var kpiRows = ISO_KPIS.map(function (k) {
-    return '<tr><td class="desc">' + esc(k[0]) + '</td><td>' + esc(k[1]) + '</td><td>' + esc(k[2]) + '</td></tr>';
-  }).join('');
-
-  view.innerHTML = pageHead('ISO Improvement',
-    'Maintenance excellence programme started 07 Dec 2026. Assessment against ISO 9001, ISO 55001, ISO 45001 and ISO 50001, using the portal\u2019s own records as evidence. Full report: Maintenance ISO Gap Report & Action Plan (07 Dec 2026).',
-    null, null) +
-    '<div class="cards">' +
-      '<div class="card"><span class="card-label">Overall rating</span><span class="card-num warn">2 / 5</span><span class="card-hint">System exists - audit evidence is weak</span></div>' +
-      '<div class="card"><span class="card-label">Gaps identified</span><span class="card-num bad">14</span><span class="card-hint">7 of them rated 1/5 (critical)</span></div>' +
-      '<div class="card"><span class="card-label">Abnormal readings</span><span class="card-num bad">29</span><span class="card-hint">On 27 dates, closure not recorded</span></div>' +
-      '<div class="card"><span class="card-label">Action plan</span><span class="card-num info">18</span><span class="card-hint" id="isoProgress">' + doneCount + ' of 18 actions done (status saved in this browser)</span></div>' +
-    '</div>' +
-    '<div class="note"><strong>Immediate risks:</strong> 07 Dec MV row has negative KWH values; December EOT crane checklist is blank; Pump / Compressor / Cellar readings stopped 24 Nov 2026. First step at no cost: PM compliance measurement + abnormal-action closure.</div>' +
-    '<h2 class="section-title">Live record freshness (from the sheets, today)</h2>' +
-    '<div id="isoFresh"><div class="table-card"><div class="table-wrap iso-wrap"><table><tbody><tr class="loading-row"><td>Checking the live sheets\u2026</td></tr></tbody></table></div></div></div>' +
-    '<h2 class="section-title">Gap register (07 Dec 2026 assessment)</h2>' +
-    isoTable(['Area', 'Evidence from current records', 'ISO reference', 'Rating'], gapRows) +
-    '<h2 class="section-title">Action plan (owners/dates proposed - to be confirmed by Line Manager)</h2>' +
-    isoTable(['#', 'Action', 'Owner (proposed)', 'Target', 'Priority', 'Status'], actRows) +
-    '<h2 class="section-title">KPI dashboard - targets vs current (07 Dec 2026)</h2>' +
-    isoTable(['KPI', 'Target (benchmark)', 'Current'], kpiRows) +
-    '<div class="note blue"><strong>Note:</strong> Records marked "reported to Incharge" become valid only when the abnormality has actually been communicated and the action is closed. Action status on this page is saved in this browser for the weekly review; the signed report remains the official record.</div>';
-  setPagePill('', 'ISO programme · started 07 Dec 2026');
-
-  /* live freshness: last entry date per activity sheet */
-  var sources = [
-    { label: 'Log Sheet (Plant)', key: 'log', tab: 'Plant', dateCol: 1 },
-    { label: 'MV Readings', key: 'energy', tab: '2026', dateCol: 0, negCheck: true },
-    { label: 'Pump Room Readings', key: 'pump', tab: 'Sheet1', dateCol: 0 },
-    { label: 'Compressor Readings', key: 'compressor', tab: 'Compressors', dateCol: 0 },
-    { label: 'Cellar Area Readings', key: 'cellar', tab: 'Sheet1', dateCol: 0 },
-    { label: 'Preventive Logs', key: 'preventive', tab: 'Sheet1', dateCol: 0 }
-  ];
-  Promise.all(sources.map(function (s) {
-    return fetchGrid(SHEETS[s.key].id, s.tab).then(function (g) {
-      var last = null, lastRow = null;
-      g.rows.forEach(function (r) {
-        var d = parseDate(r[s.dateCol]);
-        if (d && d.getFullYear() >= 2026 && (!last || d > last)) { last = d; lastRow = r; }
-      });
-      var alert = '';
-      if (s.negCheck && lastRow) {
-        var neg = [2, 4, 6, 8, 10, 12, 14].some(function (c) { return num(lastRow[c]) < 0; });
-        if (neg) alert = 'Latest row has NEGATIVE KWH - correct before reporting';
-      }
-      return { label: s.label, last: last, alert: alert };
-    }).catch(function () { return { label: s.label, last: null, alert: 'Could not read sheet' }; });
-  })).then(function (res) {
-    var el = document.getElementById('isoFresh');
-    if (!el) return;
-    var today = new Date(); today.setHours(0, 0, 0, 0);
-    var rows = res.map(function (r) {
-      if (!r.last) return '<tr><td class="desc">' + esc(r.label) + '</td><td colspan="3">' + esc(r.alert || 'No dated entries') + '</td></tr>';
-      var days = Math.round((today - r.last) / 86400000);
-      var badge = days <= 1 ? 'ok' : (days <= 7 ? 'pending' : 'needed');
-      var status = days <= 0 ? 'Current' : (days === 1 ? '1 day old' : days + ' days stale');
-      return '<tr><td class="desc">' + esc(r.label) + '</td>' +
-        '<td class="mono">' + r.last.getDate() + ' ' + MONTHS_SHORT[r.last.getMonth()] + ' ' + r.last.getFullYear() + '</td>' +
-        '<td><span class="badge ' + badge + '">' + status + '</span></td>' +
-        '<td>' + esc(r.alert) + '</td></tr>';
-    }).join('');
-    el.innerHTML = isoTable(['Record', 'Last entry', 'Freshness', 'Alert'], rows);
-    setPagePill('live', 'Live · Google Sheets');
-  });
-}
 
 /* ================= boot ================= */
 buildNav();
